@@ -12,7 +12,7 @@ class MainActivity : ComponentActivity() {
 //        handleEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
-            App()
+            AdaptiveApp()
         }
     }
 }
