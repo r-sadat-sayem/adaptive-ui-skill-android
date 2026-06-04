@@ -31,6 +31,5 @@ dependencyResolutionManagement {
     }
 }
 include(":shared")
-include(":mobile")
+include(":app")
 include(":wear")
-include(":composeApp")

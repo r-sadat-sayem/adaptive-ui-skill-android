@@ -85,6 +85,8 @@ private val demoPlaylist = listOf(
     Track(title = "Neon Rain", artist = "Adaptive Audio", durationSec = 84),
 )
 
+private val TabletBreakpoint = 700.dp
+
 private fun resolveTrackIndex(current: Int, direction: Int, size: Int): Int =
     (current + direction + size) % size
 
@@ -163,21 +165,42 @@ fun SharedMusicPlayerScreen(
                 onNext = { currentIndex = resolveTrackIndex(currentIndex, 1, demoPlaylist.size); elapsedSec = 0 },
             )
         } else {
-            MobilePlayerLayout(
-                palette = palette,
-                darkMode = darkMode,
-                track = activeTrack,
-                elapsedSec = elapsedSec,
-                progress = progress,
-                volume = volume,
-                isPlaying = isPlaying,
-                onModeToggle = { darkMode = !darkMode },
-                onSeek = { elapsedSec = it.toInt() },
-                onVolume = { volume = it },
-                onPlayPause = { isPlaying = !isPlaying },
-                onPrev = { currentIndex = resolveTrackIndex(currentIndex, -1, demoPlaylist.size); elapsedSec = 0 },
-                onNext = { currentIndex = resolveTrackIndex(currentIndex, 1, demoPlaylist.size); elapsedSec = 0 },
-            )
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val isTablet = maxWidth >= TabletBreakpoint
+                if (isTablet) {
+                    TabletPlayerLayout(
+                        palette = palette,
+                        darkMode = darkMode,
+                        track = activeTrack,
+                        elapsedSec = elapsedSec,
+                        progress = progress,
+                        volume = volume,
+                        isPlaying = isPlaying,
+                        onModeToggle = { darkMode = !darkMode },
+                        onSeek = { elapsedSec = it.toInt() },
+                        onVolume = { volume = it },
+                        onPlayPause = { isPlaying = !isPlaying },
+                        onPrev = { currentIndex = resolveTrackIndex(currentIndex, -1, demoPlaylist.size); elapsedSec = 0 },
+                        onNext = { currentIndex = resolveTrackIndex(currentIndex, 1, demoPlaylist.size); elapsedSec = 0 },
+                    )
+                } else {
+                    MobilePlayerLayout(
+                        palette = palette,
+                        darkMode = darkMode,
+                        track = activeTrack,
+                        elapsedSec = elapsedSec,
+                        progress = progress,
+                        volume = volume,
+                        isPlaying = isPlaying,
+                        onModeToggle = { darkMode = !darkMode },
+                        onSeek = { elapsedSec = it.toInt() },
+                        onVolume = { volume = it },
+                        onPlayPause = { isPlaying = !isPlaying },
+                        onPrev = { currentIndex = resolveTrackIndex(currentIndex, -1, demoPlaylist.size); elapsedSec = 0 },
+                        onNext = { currentIndex = resolveTrackIndex(currentIndex, 1, demoPlaylist.size); elapsedSec = 0 },
+                    )
+                }
+            }
         }
     }
     }
@@ -313,6 +336,153 @@ private fun MobilePlayerLayout(
                 color = palette.textSecondary,
             )
             Text("•••", style = bodyStyle.copy(color = palette.textPrimary))
+        }
+    }
+}
+
+@Composable
+private fun TabletPlayerLayout(
+    palette: PlayerPalette,
+    darkMode: Boolean,
+    track: Track?,
+    elapsedSec: Int,
+    progress: Float,
+    volume: Float,
+    isPlaying: Boolean,
+    onModeToggle: () -> Unit,
+    onSeek: (Float) -> Unit,
+    onVolume: (Float) -> Unit,
+    onPlayPause: () -> Unit,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+) {
+    val bodyStyle = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontSize = 15.sp,
+        lineHeight = 21.sp,
+        fontWeight = FontWeight.Normal,
+        color = palette.textSecondary,
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(RoundedCornerShape(32.dp))
+            .background(palette.panel)
+            .padding(horizontal = 28.dp, vertical = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(28.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            MobileAlbumArt(palette = palette)
+            Spacer(modifier = Modifier.height(24.dp))
+            Text(
+                text = track?.title ?: "No Track Loaded",
+                style = TextStyle(
+                    fontFamily = FontFamily.SansSerif,
+                    fontSize = 34.sp,
+                    lineHeight = 40.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.textPrimary,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = track?.artist ?: "Add music to start playback.",
+                style = bodyStyle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "Playback ${formatDuration(elapsedSec)} / ${formatDuration(track?.durationSec ?: 0)}",
+                style = bodyStyle.copy(fontSize = 13.sp),
+            )
+        }
+
+        Column(
+            modifier = Modifier.weight(1f),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onModeToggle) {
+                    Text(
+                        text = if (darkMode) "Dark Mode" else "Light Mode",
+                        color = palette.accent,
+                        style = TextStyle(
+                            fontFamily = FontFamily.SansSerif,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                    )
+                }
+            }
+
+            Slider(
+                value = if (track != null) elapsedSec.toFloat() else 0f,
+                onValueChange = onSeek,
+                valueRange = 0f..(track?.durationSec?.toFloat() ?: 1f),
+                enabled = track != null,
+                colors = SliderDefaults.colors(
+                    thumbColor = palette.accent,
+                    activeTrackColor = palette.accent,
+                    inactiveTrackColor = palette.mutedTrack,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(formatDuration(elapsedSec), style = bodyStyle)
+                Text(formatDuration(track?.durationSec ?: 0), style = bodyStyle)
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+            Text("Volume", style = bodyStyle.copy(color = palette.textPrimary))
+            Slider(
+                value = volume,
+                onValueChange = onVolume,
+                valueRange = 0f..1f,
+                colors = SliderDefaults.colors(
+                    thumbColor = palette.accent,
+                    activeTrackColor = palette.accent,
+                    inactiveTrackColor = palette.mutedTrack,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Spacer(modifier = Modifier.height(22.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MobileNavControl(size = 68.dp, palette = palette, onClick = onPrev, isPrev = true)
+                MobilePrimaryControl(isPlaying = isPlaying, palette = palette, onClick = onPlayPause, size = 102.dp)
+                MobileNavControl(size = 68.dp, palette = palette, onClick = onNext, isPrev = false)
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(palette.background.copy(alpha = if (darkMode) 0.34f else 0.95f))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "MP3 • 193 kb/s • 44.1 kHz",
+                    style = bodyStyle.copy(fontSize = 12.sp),
+                    color = palette.textSecondary,
+                )
+                Text("•••", style = bodyStyle.copy(color = palette.textPrimary))
+            }
         }
     }
 }
