@@ -3,10 +3,13 @@ package com.rakuten.eventgate.shared.ui.components
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -32,6 +35,7 @@ fun PlaylistPanel(
     currentTrackIndex: Int,
     isPlaying: Boolean,
     currentTrackProgress: Float,
+    constrainListHeight: Boolean = true,
     onTrackSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -41,11 +45,17 @@ fun PlaylistPanel(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
         )
-
+        Spacer(modifier = Modifier.size(8.dp))
         LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 320.dp),
+            modifier = if (constrainListHeight) {
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 320.dp)
+            } else {
+                Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight()
+            },
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             itemsIndexed(tracks) { index, track ->

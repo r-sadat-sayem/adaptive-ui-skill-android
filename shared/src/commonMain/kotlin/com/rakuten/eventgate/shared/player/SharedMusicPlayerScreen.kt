@@ -1,6 +1,8 @@
 package com.rakuten.eventgate.shared.player
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -26,20 +28,23 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -48,6 +53,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.isSystemInDarkTheme
+import coil3.compose.AsyncImage
 import com.rakuten.eventgate.shared.ui.screens.MusicQueueItem
 import com.rakuten.eventgate.shared.ui.screens.MusicPlayerScreen
 import com.rakuten.eventgate.shared.ui.theme.EventGateTheme
@@ -69,16 +76,6 @@ private data class PlayerPalette(
     val accent: Color,
     val mutedControl: Color,
     val mutedTrack: Color,
-)
-
-private val wearPalette = PlayerPalette(
-    background = Color(0xFF141414),
-    panel = Color(0xFF1E1E1E),
-    textPrimary = Color(0xFFF5F6F7),
-    textSecondary = Color(0xFF9AA1A7),
-    accent = Color(0xFF10C97A),
-    mutedControl = Color(0xFF3A4045),
-    mutedTrack = Color(0xFF2A2E31),
 )
 
 private val demoPlaylist = listOf(
@@ -131,6 +128,8 @@ fun SharedMusicPlayerScreen(
     var isLiked by remember { mutableStateOf(false) }
     var isShuffleEnabled by remember { mutableStateOf(false) }
     var isRepeatEnabled by remember { mutableStateOf(false) }
+    var darkModeOverride by remember { mutableStateOf<Boolean?>(null) }
+    val systemDarkMode = isSystemInDarkTheme()
 
     val activeTrack = demoPlaylist.getOrNull(currentIndex)
     val queueItems = remember {
@@ -169,30 +168,44 @@ fun SharedMusicPlayerScreen(
         }
     }
 
-    if (isWear) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(wearPalette.background),
-        ) {
-            WearPlayerLayout(
-                palette = wearPalette,
-                track = activeTrack,
-                progress = progress,
-                isPlaying = isPlaying,
-                onPlayPause = { isPlaying = !isPlaying },
-                onPrev = {
-                    currentIndex = resolveTrackIndex(currentIndex, -1, demoPlaylist.size)
-                    elapsedSec = 0
-                },
-                onNext = {
-                    currentIndex = resolveTrackIndex(currentIndex, 1, demoPlaylist.size)
-                    elapsedSec = 0
-                },
-            )
-        }
-    } else {
-        EventGateTheme {
+    val effectiveDarkMode = darkModeOverride ?: systemDarkMode
+    EventGateTheme(darkTheme = effectiveDarkMode) {
+        if (isWear) {
+            val colors = MaterialTheme.colorScheme
+            val wearPalette = remember(colors) {
+                PlayerPalette(
+                    background = colors.surface,
+                    panel = colors.surface,
+                    textPrimary = colors.onSurface,
+                    textSecondary = colors.onSurfaceVariant,
+                    accent = colors.primary,
+                    mutedControl = colors.outline.copy(alpha = 0.42f),
+                    mutedTrack = colors.outline.copy(alpha = 0.28f),
+                )
+            }
+
+            Box(
+                modifier = modifier
+                    .fillMaxSize()
+                    .background(wearPalette.background),
+            ) {
+                WearPlayerLayout(
+                    palette = wearPalette,
+                    track = activeTrack,
+                    progress = progress,
+                    isPlaying = isPlaying,
+                    onPlayPause = { isPlaying = !isPlaying },
+                    onPrev = {
+                        currentIndex = resolveTrackIndex(currentIndex, -1, demoPlaylist.size)
+                        elapsedSec = 0
+                    },
+                    onNext = {
+                        currentIndex = resolveTrackIndex(currentIndex, 1, demoPlaylist.size)
+                        elapsedSec = 0
+                    },
+                )
+            }
+        } else {
             MusicPlayerScreen(
                 title = activeTrack?.title ?: "No Track Loaded",
                 artist = activeTrack?.artist ?: "Add music to start playback.",
@@ -204,6 +217,7 @@ fun SharedMusicPlayerScreen(
                 totalLabel = formatDuration(activeTrack?.durationSec ?: 0),
                 isShuffleEnabled = isShuffleEnabled,
                 isRepeatEnabled = isRepeatEnabled,
+                isDarkMode = effectiveDarkMode,
                 playlist = queueItems,
                 currentTrackIndex = currentIndex,
                 currentTrackProgress = progress,
@@ -211,6 +225,9 @@ fun SharedMusicPlayerScreen(
                     currentIndex = selectedIndex
                     elapsedSec = 0
                     isPlaying = true
+                },
+                onThemeToggle = {
+                    darkModeOverride = !(darkModeOverride ?: systemDarkMode)
                 },
                 onBack = {},
                 onMore = {},
@@ -260,9 +277,9 @@ private fun WearPlayerLayout(
         val compact = minSide <= 220.dp
         val ringInset = if (compact) 8.dp else 6.dp
         val artSize = when {
-            minSide <= 192.dp -> minSide * 0.30f
-            minSide <= 220.dp -> minSide * 0.34f
-            else -> minSide * 0.38f
+            minSide <= 192.dp -> minSide * 0.24f
+            minSide <= 220.dp -> minSide * 0.28f
+            else -> minSide * 0.32f
         }
         val sideControlSize = if (compact) 36.dp else 44.dp
         val primaryControlSize = if (compact) 50.dp else 60.dp
@@ -298,7 +315,12 @@ private fun WearPlayerLayout(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(textGap, Alignment.CenterVertically),
         ) {
-            WearAlbumArt(size = artSize, palette = palette)
+            WearAlbumArt(
+                size = artSize,
+                palette = palette,
+                artworkUrl = track?.artworkUrl.orEmpty(),
+                isPlaying = isPlaying,
+            )
 
             Text(
                 text = track?.title ?: "No Track",
@@ -346,12 +368,37 @@ private fun WearPlayerLayout(
 }
 
 @Composable
-private fun WearAlbumArt(size: Dp, palette: PlayerPalette) {
+private fun WearAlbumArt(
+    size: Dp,
+    palette: PlayerPalette,
+    artworkUrl: String,
+    isPlaying: Boolean,
+) {
+    val discRotation = remember { Animatable(0f) }
+
+    LaunchedEffect(isPlaying) {
+        if (!isPlaying) {
+            discRotation.stop()
+            return@LaunchedEffect
+        }
+        while (true) {
+            discRotation.animateTo(
+                targetValue = discRotation.value + 360f,
+                animationSpec = tween(durationMillis = 4500, easing = LinearEasing),
+            )
+        }
+    }
+
     Box(
         modifier = Modifier
             .size(size)
-            .shadow(6.dp, CircleShape)
+            .graphicsLayer {
+                shape = CircleShape
+                clip = false
+            }
+            .rotate(discRotation.value % 360f)
             .clip(CircleShape)
+            .background(palette.mutedControl.copy(alpha = 0.55f))
             .background(
                 Brush.linearGradient(
                     colors = listOf(
@@ -363,12 +410,30 @@ private fun WearAlbumArt(size: Dp, palette: PlayerPalette) {
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = Icons.Filled.MusicNote,
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(0.45f),
-            tint = Color.White.copy(alpha = 0.8f),
+        AsyncImage(
+            model = artworkUrl,
+            contentDescription = "Wear track artwork",
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(8.dp)
+                .clip(CircleShape),
+            contentScale = ContentScale.Crop,
         )
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize(0.28f)
+                .clip(CircleShape)
+                .background(palette.panel.copy(alpha = 0.95f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.MusicNote,
+                contentDescription = "App icon",
+                modifier = Modifier.fillMaxSize(0.7f),
+                tint = palette.accent,
+            )
+        }
     }
 }
 
@@ -383,7 +448,10 @@ private fun WearPrimaryControl(
         onClick = onClick,
         modifier = Modifier
             .size(size)
-            .shadow(8.dp, CircleShape),
+            .graphicsLayer {
+                shape = CircleShape
+                clip = true
+            },
         shape = CircleShape,
         colors = IconButtonDefaults.filledIconButtonColors(
             containerColor = palette.accent,
@@ -415,7 +483,10 @@ private fun WearNavControl(
         onClick = onClick,
         modifier = Modifier
             .size(size)
-            .shadow(3.dp, CircleShape),
+            .graphicsLayer {
+                shape = CircleShape
+                clip = true
+            },
         shape = CircleShape,
         colors = IconButtonDefaults.filledIconButtonColors(
             containerColor = palette.mutedControl,

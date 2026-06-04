@@ -18,9 +18,10 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Expand
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.BottomSheetScaffold
@@ -71,10 +72,12 @@ fun MusicPlayerScreen(
     totalLabel: String,
     isShuffleEnabled: Boolean,
     isRepeatEnabled: Boolean,
+    isDarkMode: Boolean,
     playlist: List<MusicQueueItem>,
     currentTrackIndex: Int,
     currentTrackProgress: Float,
     onTrackSelected: (Int) -> Unit,
+    onThemeToggle: () -> Unit,
     onBack: () -> Unit,
     onMore: () -> Unit,
     onLikeToggle: () -> Unit,
@@ -104,6 +107,12 @@ fun MusicPlayerScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onThemeToggle, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            imageVector = if (isDarkMode) Icons.Filled.LightMode else Icons.Filled.DarkMode,
+                            contentDescription = if (isDarkMode) "Enable light mode" else "Enable dark mode",
+                        )
+                    }
                     IconButton(onClick = onMore, modifier = Modifier.size(48.dp)) {
                         Icon(
                             imageVector = Icons.Filled.MoreVert,
@@ -213,42 +222,15 @@ private fun MobilePlayerContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = "Playlist",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    TextButton(
-                        onClick = {
-                            scope.launch {
-                                if (sheetState.currentValue == SheetValue.Expanded) {
-                                    sheetState.partialExpand()
-                                } else {
-                                    sheetState.expand()
-                                }
-                            }
-                        },
-                    ) {
-                        Icon(
-                            imageVector = if (sheetState.currentValue == SheetValue.Expanded) Icons.Filled.Close else Icons.Filled.Expand,
-                            contentDescription = if (sheetState.currentValue == SheetValue.Expanded) "Collapse" else "Expand",
-                            modifier = Modifier.padding(start = 4.dp),
-                        )
-                    }
-                }
-
                 PlaylistPanel(
                     tracks = playlist,
                     currentTrackIndex = currentTrackIndex,
                     isPlaying = isPlaying,
                     currentTrackProgress = currentTrackProgress,
                     onTrackSelected = onTrackSelected,
+                    constrainListHeight = true,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -340,6 +322,7 @@ private fun TabletPlayerContent(
                 isPlaying = isPlaying,
                 currentTrackProgress = currentTrackProgress,
                 onTrackSelected = onTrackSelected,
+                constrainListHeight = false,
                 modifier = Modifier.fillMaxSize(),
             )
         }

@@ -1,6 +1,7 @@
 package com.rakuten.eventgate.shared.ui.components
 
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,10 +16,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,19 +31,18 @@ fun ArtworkCard(
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    var discRotation by remember { mutableFloatStateOf(0f) }
+    val discRotation = remember { Animatable(0f) }
 
     LaunchedEffect(isPlaying) {
-        while (isPlaying) {
-            val start = discRotation
-            val end = discRotation + 360f
-            androidx.compose.animation.core.Animatable(start).animateTo(
-                targetValue = end,
+        if (!isPlaying) {
+            discRotation.stop()
+            return@LaunchedEffect
+        }
+        while (true) {
+            discRotation.animateTo(
+                targetValue = discRotation.value + 360f,
                 animationSpec = tween(durationMillis = 4500, easing = LinearEasing),
-            ) {
-                discRotation = value
-            }
-            discRotation %= 360f
+            )
         }
     }
 
@@ -54,7 +51,7 @@ fun ArtworkCard(
             .aspectRatio(1f)
             .clip(CircleShape)
             .border(6.dp, MaterialTheme.colorScheme.outline, CircleShape)
-            .rotate(discRotation)
+            .rotate(discRotation.value % 360f)
             .background(MaterialTheme.colorScheme.surface),
         contentAlignment = Alignment.Center,
     ) {
