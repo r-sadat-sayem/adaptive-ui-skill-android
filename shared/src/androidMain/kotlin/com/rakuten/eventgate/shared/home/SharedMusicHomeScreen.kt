@@ -52,6 +52,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
@@ -130,6 +131,22 @@ fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
                                     )
                                 }
                             },
+                            onPlayNow = {
+                                playerItem = demoHomeScreenData.featuredBanner.let {
+                                    FeedItem("featured", it.title, it.description, FeedItemType.TRENDING_SONG)
+                                }
+                            },
+                            onDiscoverMore = {
+                                scope.launch {
+                                    navigator.navigateTo(
+                                        ListDetailPaneScaffoldRole.Detail,
+                                        HomeDetailContent.DiscoverFull,
+                                    )
+                                }
+                            },
+                            onDiscoverCardClick = { card ->
+                                playerItem = FeedItem("disc-${card.id}", card.title, card.subtitle, FeedItemType.TRENDING_SONG)
+                            },
                         )
                     }
                 },
@@ -160,6 +177,9 @@ fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
 private fun HomeContent(
     data: HomeScreenData,
     onFeedItemClick: (FeedItem) -> Unit,
+    onPlayNow: () -> Unit,
+    onDiscoverMore: () -> Unit,
+    onDiscoverCardClick: (DiscoveryCard) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -179,20 +199,28 @@ private fun HomeContent(
                 columns = GridCells.Adaptive(minSize = 150.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(340.dp),
+                    .height(260.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 userScrollEnabled = false,
             ) {
-                items(data.discoveryCards, key = { it.id }) { card ->
-                    DiscoveryCardItem(card = card)
+                items(data.discoveryCards.take(3), key = { it.id }) { card ->
+                    DiscoveryCardItem(card = card, onClick = { onDiscoverCardClick(card) })
                 }
+            }
+        }
+        item {
+            TextButton(
+                onClick = onDiscoverMore,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("More")
             }
         }
         item { Spacer(Modifier.height(4.dp)) }
 
         item { SectionLabel("Featured") }
-        item { HomeFeaturedBanner(data.featuredBanner) }
+        item { HomeFeaturedBanner(data.featuredBanner, onPlayNow = onPlayNow) }
         item { Spacer(Modifier.height(4.dp)) }
 
         item { SectionLabel("For You") }
@@ -289,6 +317,33 @@ private fun FeedItemDetailEmpty() {
 }
 
 @Composable
+private fun DiscoverFullPane(
+    cards: List<DiscoveryCard>,
+    onCardClick: (DiscoveryCard) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxSize()) {
+        Text(
+            text = "Discover",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+        )
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 150.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(cards, key = { it.id }) { card ->
+                DiscoveryCardItem(card = card, onClick = { onCardClick(card) })
+            }
+        }
+    }
+}
+
+@Composable
 private fun HomeHeader() {
     Row(
         modifier = Modifier
@@ -380,8 +435,13 @@ private fun HomeQuickAccessRow(items: List<QuickAccessItem>) {
 private val DISCOVERY_CARD_WIDTH = 160.dp
 
 @Composable
-private fun DiscoveryCardItem(card: DiscoveryCard, modifier: Modifier = Modifier) {
+private fun DiscoveryCardItem(
+    card: DiscoveryCard,
+    onClick: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
     Card(
+        onClick = onClick,
         modifier = modifier.aspectRatio(0.85f),
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -443,7 +503,7 @@ private fun DiscoveryCardItem(card: DiscoveryCard, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun HomeFeaturedBanner(banner: FeaturedBanner) {
+private fun HomeFeaturedBanner(banner: FeaturedBanner, onPlayNow: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -488,7 +548,7 @@ private fun HomeFeaturedBanner(banner: FeaturedBanner) {
                 )
                 Spacer(Modifier.height(8.dp))
                 Button(
-                    onClick = {},
+                    onClick = onPlayNow,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color.White,
                         contentColor = accentColor,
