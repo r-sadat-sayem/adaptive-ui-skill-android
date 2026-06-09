@@ -126,19 +126,17 @@ fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
     var playerItem by remember { mutableStateOf<FeedItem?>(null) }
     var playerState by remember { mutableStateOf(PlayerState()) }
     var sheetVisible by remember { mutableStateOf(false) }
-    val activeTrack: MiniTrack? = demoPlaylist.getOrNull(playerState.currentIndex)
     LaunchedEffect(playerState.isPlaying, playerState.currentIndex) {
-        if (!playerState.isPlaying || activeTrack == null) return@LaunchedEffect
-        while (playerState.isPlaying) {
-            delay(1000)
-            playerState = if (playerState.elapsedSec >= activeTrack.durationSec) {
-                playerState.copy(
-                    currentIndex = resolveTrackIndex(playerState.currentIndex, 1, demoPlaylist.size),
-                    elapsedSec = 0,
-                )
-            } else {
-                playerState.copy(elapsedSec = playerState.elapsedSec + 1)
-            }
+        val track = demoPlaylist.getOrNull(playerState.currentIndex) ?: return@LaunchedEffect
+        if (!playerState.isPlaying) return@LaunchedEffect
+        delay(1000)
+        playerState = if (playerState.elapsedSec >= track.durationSec) {
+            playerState.copy(
+                currentIndex = resolveTrackIndex(playerState.currentIndex, 1, demoPlaylist.size),
+                elapsedSec = 0,
+            )
+        } else {
+            playerState.copy(elapsedSec = playerState.elapsedSec + 1)
         }
     }
     val onPlayPause: () -> Unit = {
