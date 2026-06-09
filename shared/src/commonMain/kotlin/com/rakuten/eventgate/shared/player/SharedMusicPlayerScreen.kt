@@ -40,10 +40,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,7 +58,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 
 private data class Track(
     val title: String,
@@ -95,10 +91,23 @@ private fun formatDuration(sec: Int): String {
     return "${safe / 60}:${(safe % 60).toString().padStart(2, '0')}"
 }
 
+data class PlayerState(
+    val currentIndex: Int = 0,
+    val elapsedSec: Int = 0,
+    val isPlaying: Boolean = false,
+    val volume: Float = 0.66f,
+)
+
 @Composable
 fun SharedMusicPlayerScreen(
     modifier: Modifier = Modifier,
     isWear: Boolean,
+    state: PlayerState = PlayerState(),
+    onPlayPause: () -> Unit = {},
+    onSeek: (Float) -> Unit = {},
+    onVolume: (Float) -> Unit = {},
+    onPrev: () -> Unit = {},
+    onNext: () -> Unit = {},
 ) {
     var darkMode by remember { mutableStateOf(isWear) }
     val palette = remember(darkMode) {
@@ -125,27 +134,14 @@ fun SharedMusicPlayerScreen(
         }
     }
 
-    var currentIndex by remember { mutableIntStateOf(0) }
-    var elapsedSec by remember { mutableIntStateOf(0) }
-    var isPlaying by remember { mutableStateOf(false) }
-    var volume by remember { mutableFloatStateOf(0.66f) }
+    val currentIndex = state.currentIndex
+    val elapsedSec = state.elapsedSec
+    val isPlaying = state.isPlaying
+    val volume = state.volume
     val activeTrack = demoPlaylist.getOrNull(currentIndex)
     val progress = if (activeTrack != null) {
         (elapsedSec.toFloat() / activeTrack.durationSec).coerceIn(0f, 1f)
     } else 0f
-
-    LaunchedEffect(isPlaying, currentIndex, activeTrack) {
-        if (!isPlaying || activeTrack == null) return@LaunchedEffect
-        while (isPlaying) {
-            delay(1000)
-            if (elapsedSec >= activeTrack.durationSec) {
-                currentIndex = resolveTrackIndex(currentIndex, 1, demoPlaylist.size)
-                elapsedSec = 0
-            } else {
-                elapsedSec += 1
-            }
-        }
-    }
 
     MaterialTheme {
         Box(
@@ -160,9 +156,9 @@ fun SharedMusicPlayerScreen(
                 track = activeTrack,
                 progress = progress,
                 isPlaying = isPlaying,
-                onPlayPause = { isPlaying = !isPlaying },
-                onPrev = { currentIndex = resolveTrackIndex(currentIndex, -1, demoPlaylist.size); elapsedSec = 0 },
-                onNext = { currentIndex = resolveTrackIndex(currentIndex, 1, demoPlaylist.size); elapsedSec = 0 },
+                onPlayPause = onPlayPause,
+                onPrev = onPrev,
+                onNext = onNext,
             )
         } else {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -177,11 +173,11 @@ fun SharedMusicPlayerScreen(
                         volume = volume,
                         isPlaying = isPlaying,
                         onModeToggle = { darkMode = !darkMode },
-                        onSeek = { elapsedSec = it.toInt() },
-                        onVolume = { volume = it },
-                        onPlayPause = { isPlaying = !isPlaying },
-                        onPrev = { currentIndex = resolveTrackIndex(currentIndex, -1, demoPlaylist.size); elapsedSec = 0 },
-                        onNext = { currentIndex = resolveTrackIndex(currentIndex, 1, demoPlaylist.size); elapsedSec = 0 },
+                        onSeek = onSeek,
+                        onVolume = onVolume,
+                        onPlayPause = onPlayPause,
+                        onPrev = onPrev,
+                        onNext = onNext,
                     )
                 } else {
                     MobilePlayerLayout(
@@ -193,11 +189,11 @@ fun SharedMusicPlayerScreen(
                         volume = volume,
                         isPlaying = isPlaying,
                         onModeToggle = { darkMode = !darkMode },
-                        onSeek = { elapsedSec = it.toInt() },
-                        onVolume = { volume = it },
-                        onPlayPause = { isPlaying = !isPlaying },
-                        onPrev = { currentIndex = resolveTrackIndex(currentIndex, -1, demoPlaylist.size); elapsedSec = 0 },
-                        onNext = { currentIndex = resolveTrackIndex(currentIndex, 1, demoPlaylist.size); elapsedSec = 0 },
+                        onSeek = onSeek,
+                        onVolume = onVolume,
+                        onPlayPause = onPlayPause,
+                        onPrev = onPrev,
+                        onNext = onNext,
                     )
                 }
             }
