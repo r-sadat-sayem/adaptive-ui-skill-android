@@ -2,6 +2,9 @@
 
 package com.rakuten.eventgate.shared.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +43,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Podcasts
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelfImprovement
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -87,6 +91,7 @@ import com.rakuten.eventgate.shared.home.model.HomeDetailContent
 import com.rakuten.eventgate.shared.home.model.HomeScreenData
 import com.rakuten.eventgate.shared.home.model.QuickAccessCategory
 import com.rakuten.eventgate.shared.home.model.QuickAccessItem
+import com.rakuten.eventgate.shared.player.SharedMusicPlayerScreen
 import kotlinx.coroutines.launch
 
 private enum class HomeTab(val label: String, val icon: ImageVector) {
@@ -116,59 +121,90 @@ fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
             }
         },
     ) {
-        when (selectedTab) {
-            HomeTab.HOME -> NavigableListDetailPaneScaffold(
-                navigator = navigator,
-                listPane = {
-                    AnimatedPane {
-                        HomeContent(
-                            data = demoHomeScreenData,
-                            onFeedItemClick = { item ->
-                                scope.launch {
-                                    navigator.navigateTo(
-                                        ListDetailPaneScaffoldRole.Detail,
-                                        HomeDetailContent.ForYouDetail(item),
-                                    )
-                                }
-                            },
-                            onPlayNow = {
-                                playerItem = demoHomeScreenData.featuredBanner.let {
-                                    FeedItem("featured", it.title, it.description, FeedItemType.TRENDING_SONG)
-                                }
-                            },
-                            onDiscoverMore = {
-                                scope.launch {
-                                    navigator.navigateTo(
-                                        ListDetailPaneScaffoldRole.Detail,
-                                        HomeDetailContent.DiscoverFull,
-                                    )
-                                }
-                            },
-                            onDiscoverCardClick = { card ->
-                                playerItem = FeedItem("disc-${card.id}", card.title, card.subtitle, FeedItemType.TRENDING_SONG)
-                            },
+        Box(modifier = Modifier.fillMaxSize()) {
+            when (selectedTab) {
+                HomeTab.HOME -> NavigableListDetailPaneScaffold(
+                    navigator = navigator,
+                    listPane = {
+                        AnimatedPane {
+                            HomeContent(
+                                data = demoHomeScreenData,
+                                onFeedItemClick = { item ->
+                                    scope.launch {
+                                        navigator.navigateTo(
+                                            ListDetailPaneScaffoldRole.Detail,
+                                            HomeDetailContent.ForYouDetail(item),
+                                        )
+                                    }
+                                },
+                                onPlayNow = {
+                                    playerItem = demoHomeScreenData.featuredBanner.let {
+                                        FeedItem("featured", it.title, it.description, FeedItemType.TRENDING_SONG)
+                                    }
+                                },
+                                onDiscoverMore = {
+                                    scope.launch {
+                                        navigator.navigateTo(
+                                            ListDetailPaneScaffoldRole.Detail,
+                                            HomeDetailContent.DiscoverFull,
+                                        )
+                                    }
+                                },
+                                onDiscoverCardClick = { card ->
+                                    playerItem = FeedItem("disc-${card.id}", card.title, card.subtitle, FeedItemType.TRENDING_SONG)
+                                },
+                            )
+                        }
+                    },
+                    detailPane = {
+                        AnimatedPane {
+                            when (val key = navigator.currentDestination?.contentKey) {
+                                is HomeDetailContent.ForYouDetail -> FeedItemDetailPane(
+                                    item = key.item,
+                                    onPlayNow = { playerItem = key.item },
+                                )
+                                HomeDetailContent.DiscoverFull -> DiscoverFullPane(
+                                    cards = demoHomeScreenData.discoveryCards,
+                                    onCardClick = { card ->
+                                        playerItem = FeedItem("disc-${card.id}", card.title, card.subtitle, FeedItemType.TRENDING_SONG)
+                                    },
+                                )
+                                null -> FeedItemDetailEmpty()
+                            }
+                        }
+                    },
+                )
+                HomeTab.SEARCH -> TabPlaceholder("Search")
+                HomeTab.LIBRARY -> TabPlaceholder("Library")
+                HomeTab.PROFILE -> TabPlaceholder("Profile")
+            }
+
+            AnimatedVisibility(
+                visible = playerItem != null,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background),
+                ) {
+                    SharedMusicPlayerScreen(isWear = false)
+                    IconButton(
+                        onClick = { playerItem = null },
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Close player",
+                            tint = MaterialTheme.colorScheme.onBackground,
                         )
                     }
-                },
-                detailPane = {
-                    AnimatedPane {
-                        when (val key = navigator.currentDestination?.contentKey) {
-                            is HomeDetailContent.ForYouDetail -> FeedItemDetailPane(
-                                item = key.item,
-                                onPlayNow = { playerItem = key.item },
-                            )
-                            HomeDetailContent.DiscoverFull -> DiscoverFullPane(
-                                cards = demoHomeScreenData.discoveryCards,
-                                onCardClick = { playerItem = FeedItem("disc", it.title, it.subtitle, FeedItemType.TRENDING_SONG) },
-                            )
-                            null -> FeedItemDetailEmpty()
-                        }
-                    }
-                },
-            )
-            HomeTab.SEARCH -> TabPlaceholder("Search")
-            HomeTab.LIBRARY -> TabPlaceholder("Library")
-            HomeTab.PROFILE -> TabPlaceholder("Profile")
+                }
+            }
         }
     }
 }
