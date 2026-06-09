@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -109,8 +110,10 @@ fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
     val navigator = rememberListDetailPaneScaffoldNavigator<HomeDetailContent>()
     val scope = rememberCoroutineScope()
     var playerItem by remember { mutableStateOf<FeedItem?>(null) }
-    BackHandler(enabled = playerItem != null) { playerItem = null }
-    LaunchedEffect(selectedTab) { playerItem = null }
+    LaunchedEffect(selectedTab) {
+        playerItem = null
+        while (navigator.canNavigateBack()) navigator.navigateBack()
+    }
 
     NavigationSuiteScaffold(
         modifier = modifier,
@@ -194,6 +197,7 @@ fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.background),
                 ) {
+                    BackHandler { playerItem = null }
                     SharedMusicPlayerScreen(isWear = false)
                     IconButton(
                         onClick = { playerItem = null },
@@ -235,17 +239,22 @@ private fun HomeContent(
 
         item { SectionLabel("Discover") }
         item {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 150.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(260.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                userScrollEnabled = false,
-            ) {
-                items(data.discoveryCards.take(3), key = { it.id }) { card ->
-                    DiscoveryCardItem(card = card, onClick = { onDiscoverCardClick(card) })
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val colWidth = (maxWidth - 12.dp) / 2   // 2-column worst case with 12dp spacing
+                val cardHeight = colWidth / 0.85f
+                val gridHeight = cardHeight * 2 + 12.dp  // 2 rows + 1 gap
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 150.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(gridHeight),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    userScrollEnabled = false,
+                ) {
+                    items(data.discoveryCards.take(3), key = { it.id }) { card ->
+                        DiscoveryCardItem(card = card, onClick = { onDiscoverCardClick(card) })
+                    }
                 }
             }
         }
@@ -274,7 +283,7 @@ private fun HomeContent(
 }
 
 @Composable
-fun FeedItemDetailPane(
+private fun FeedItemDetailPane(
     item: FeedItem,
     onPlayNow: () -> Unit,
     modifier: Modifier = Modifier,
@@ -471,8 +480,6 @@ private fun HomeQuickAccessRow(items: List<QuickAccessItem>) {
         }
     }
 }
-
-private val DISCOVERY_CARD_WIDTH = 160.dp
 
 @Composable
 private fun DiscoveryCardItem(
