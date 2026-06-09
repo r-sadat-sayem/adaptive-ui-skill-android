@@ -63,7 +63,9 @@ import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
 import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -107,6 +109,8 @@ fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
     val navigator = rememberListDetailPaneScaffoldNavigator<HomeDetailContent>()
     val scope = rememberCoroutineScope()
     var playerItem by remember { mutableStateOf<FeedItem?>(null) }
+    BackHandler(enabled = playerItem != null) { playerItem = null }
+    LaunchedEffect(selectedTab) { playerItem = null }
 
     NavigationSuiteScaffold(
         modifier = modifier,
