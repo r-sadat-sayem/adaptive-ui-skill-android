@@ -53,3 +53,8 @@ data class HomeScreenData(
     val featuredBanner: FeaturedBanner,
     val feedItems: List<FeedItem>,
 )
+
+sealed class HomeDetailContent {
+    data class ForYouDetail(val item: FeedItem) : HomeDetailContent()
+    data object DiscoverFull : HomeDetailContent()
+}
