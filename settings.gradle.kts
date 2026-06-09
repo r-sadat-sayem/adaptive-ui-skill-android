@@ -30,5 +30,6 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-
-include(":composeApp")
+include(":shared")
+include(":app")
+include(":wear")
