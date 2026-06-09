@@ -103,13 +103,14 @@ fun SharedMusicPlayerScreen(
     modifier: Modifier = Modifier,
     isWear: Boolean,
     state: PlayerState = PlayerState(),
+    darkMode: Boolean = false,
+    onDarkModeToggle: () -> Unit = {},
     onPlayPause: () -> Unit = {},
     onSeek: (Float) -> Unit = {},
     onVolume: (Float) -> Unit = {},
     onPrev: () -> Unit = {},
     onNext: () -> Unit = {},
 ) {
-    var darkMode by remember { mutableStateOf(isWear) }
     val palette = remember(darkMode) {
         if (darkMode) {
             PlayerPalette(
@@ -172,7 +173,7 @@ fun SharedMusicPlayerScreen(
                         progress = progress,
                         volume = volume,
                         isPlaying = isPlaying,
-                        onModeToggle = { darkMode = !darkMode },
+                        onModeToggle = onDarkModeToggle,
                         onSeek = onSeek,
                         onVolume = onVolume,
                         onPlayPause = onPlayPause,
@@ -188,7 +189,7 @@ fun SharedMusicPlayerScreen(
                         progress = progress,
                         volume = volume,
                         isPlaying = isPlaying,
-                        onModeToggle = { darkMode = !darkMode },
+                        onModeToggle = onDarkModeToggle,
                         onSeek = onSeek,
                         onVolume = onVolume,
                         onPlayPause = onPlayPause,
@@ -404,6 +405,34 @@ private fun TabletPlayerLayout(
             modifier = Modifier.weight(0.8f),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            Text(
+                text = track?.title ?: "No Track Loaded",
+                style = TextStyle(
+                    fontFamily = FontFamily.SansSerif,
+                    fontSize = 28.sp,
+                    lineHeight = 34.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.textPrimary,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                text = track?.artist ?: "Add music to start playback.",
+                style = TextStyle(
+                    fontFamily = FontFamily.SansSerif,
+                    fontSize = 15.sp,
+                    lineHeight = 21.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = palette.textSecondary,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onModeToggle) {
                     Text(

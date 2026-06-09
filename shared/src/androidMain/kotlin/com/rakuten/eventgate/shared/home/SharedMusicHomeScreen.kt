@@ -34,6 +34,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
@@ -133,8 +134,9 @@ fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
     var playerItem by remember { mutableStateOf<FeedItem?>(null) }
     var playerState by remember { mutableStateOf(PlayerState()) }
     var sheetVisible by remember { mutableStateOf(false) }
+    var playerDarkMode by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    LaunchedEffect(playerState.isPlaying, playerState.currentIndex) {
+    LaunchedEffect(playerState.isPlaying, playerState.currentIndex, playerState.elapsedSec) {
         val track = demoPlaylist.getOrNull(playerState.currentIndex) ?: return@LaunchedEffect
         if (!playerState.isPlaying) return@LaunchedEffect
         delay(1000)
@@ -170,7 +172,7 @@ fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
     }
     LaunchedEffect(selectedTab) {
         playerItem = null
-        sheetVisible = false
+        if (sheetVisible) { sheetState.hide(); sheetVisible = false }
         while (navigator.canNavigateBack()) navigator.navigateBack()
     }
     BackHandler(enabled = navigator.canNavigateBack()) {
@@ -190,76 +192,78 @@ fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
             }
         },
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            when (selectedTab) {
-                HomeTab.HOME -> NavigableListDetailPaneScaffold(
-                    navigator = navigator,
-                    listPane = {
-                        AnimatedPane {
-                            HomeContent(
-                                data = demoHomeScreenData,
-                                onFeedItemClick = { item ->
-                                    scope.launch {
-                                        navigator.navigateTo(
-                                            ListDetailPaneScaffoldRole.Detail,
-                                            HomeDetailContent.ForYouDetail(item),
-                                        )
-                                    }
-                                },
-                                onPlayNow = {
-                                    playerItem = demoHomeScreenData.featuredBanner.let {
-                                        FeedItem("featured", it.title, it.description, FeedItemType.TRENDING_SONG)
-                                    }
-                                    playerState = playerState.copy(isPlaying = true)
-                                },
-                                onDiscoverMore = {
-                                    scope.launch {
-                                        navigator.navigateTo(
-                                            ListDetailPaneScaffoldRole.Detail,
-                                            HomeDetailContent.DiscoverFull,
-                                        )
-                                    }
-                                },
-                                onDiscoverCardClick = { card ->
-                                    playerItem = FeedItem("disc-${card.id}", card.title, card.subtitle, FeedItemType.TRENDING_SONG)
-                                    playerState = playerState.copy(isPlaying = true)
-                                },
-                            )
-                        }
-                    },
-                    detailPane = {
-                        AnimatedPane {
-                            when (val key = navigator.currentDestination?.contentKey) {
-                                is HomeDetailContent.ForYouDetail -> FeedItemDetailPane(
-                                    item = key.item,
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Main content — takes all available space above the mini-player
+            Box(modifier = Modifier.weight(1f)) {
+                when (selectedTab) {
+                    HomeTab.HOME -> NavigableListDetailPaneScaffold(
+                        navigator = navigator,
+                        listPane = {
+                            AnimatedPane {
+                                HomeContent(
+                                    data = demoHomeScreenData,
+                                    onFeedItemClick = { item ->
+                                        scope.launch {
+                                            navigator.navigateTo(
+                                                ListDetailPaneScaffoldRole.Detail,
+                                                HomeDetailContent.ForYouDetail(item),
+                                            )
+                                        }
+                                    },
                                     onPlayNow = {
-                                        playerItem = key.item
+                                        playerItem = demoHomeScreenData.featuredBanner.let {
+                                            FeedItem("featured", it.title, it.description, FeedItemType.TRENDING_SONG)
+                                        }
                                         playerState = playerState.copy(isPlaying = true)
                                     },
-                                )
-                                HomeDetailContent.DiscoverFull -> DiscoverFullPane(
-                                    cards = demoHomeScreenData.discoveryCards,
-                                    onCardClick = { card ->
+                                    onDiscoverMore = {
+                                        scope.launch {
+                                            navigator.navigateTo(
+                                                ListDetailPaneScaffoldRole.Detail,
+                                                HomeDetailContent.DiscoverFull,
+                                            )
+                                        }
+                                    },
+                                    onDiscoverCardClick = { card ->
                                         playerItem = FeedItem("disc-${card.id}", card.title, card.subtitle, FeedItemType.TRENDING_SONG)
                                         playerState = playerState.copy(isPlaying = true)
                                     },
                                 )
-                                null -> FeedItemDetailEmpty()
                             }
-                        }
-                    },
-                )
-                HomeTab.SEARCH -> TabPlaceholder("Search")
-                HomeTab.LIBRARY -> TabPlaceholder("Library")
-                HomeTab.PROFILE -> TabPlaceholder("Profile")
+                        },
+                        detailPane = {
+                            AnimatedPane {
+                                when (val key = navigator.currentDestination?.contentKey) {
+                                    is HomeDetailContent.ForYouDetail -> FeedItemDetailPane(
+                                        item = key.item,
+                                        onPlayNow = {
+                                            playerItem = key.item
+                                            playerState = playerState.copy(isPlaying = true)
+                                        },
+                                    )
+                                    HomeDetailContent.DiscoverFull -> DiscoverFullPane(
+                                        cards = demoHomeScreenData.discoveryCards,
+                                        onCardClick = { card ->
+                                            playerItem = FeedItem("disc-${card.id}", card.title, card.subtitle, FeedItemType.TRENDING_SONG)
+                                            playerState = playerState.copy(isPlaying = true)
+                                        },
+                                    )
+                                    null -> FeedItemDetailEmpty()
+                                }
+                            }
+                        },
+                    )
+                    HomeTab.SEARCH -> TabPlaceholder("Search")
+                    HomeTab.LIBRARY -> TabPlaceholder("Library")
+                    HomeTab.PROFILE -> TabPlaceholder("Profile")
+                }
             }
 
-            // Mini-player pill — slides up above nav bar when a track is active
+            // Mini-player pill — sits below content, slides in/out
             AnimatedVisibility(
                 visible = playerItem != null,
                 enter = slideInVertically { it },
                 exit = slideOutVertically { it },
-                modifier = Modifier.align(Alignment.BottomCenter),
             ) {
                 MiniPlayerBar(
                     track = demoPlaylist.getOrNull(playerState.currentIndex),
@@ -267,6 +271,10 @@ fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
                     onPlayPause = onPlayPause,
                     onNext = onNext,
                     onTap = { sheetVisible = true },
+                    onDismiss = {
+                        playerItem = null
+                        playerState = playerState.copy(isPlaying = false)
+                    },
                 )
             }
         }
@@ -274,9 +282,7 @@ fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
         // Full player bottom sheet
         if (sheetVisible) {
             ModalBottomSheet(
-                onDismissRequest = {
-                    scope.launch { sheetState.hide() }.invokeOnCompletion { sheetVisible = false }
-                },
+                onDismissRequest = { sheetVisible = false },
                 sheetState = sheetState,
                 dragHandle = { BottomSheetDefaults.DragHandle() },
             ) {
@@ -286,6 +292,8 @@ fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
                 SharedMusicPlayerScreen(
                     isWear = false,
                     state = playerState,
+                    darkMode = playerDarkMode,
+                    onDarkModeToggle = { playerDarkMode = !playerDarkMode },
                     onPlayPause = onPlayPause,
                     onSeek = onSeek,
                     onVolume = onVolume,
@@ -470,6 +478,7 @@ private fun MiniPlayerBar(
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     onTap: () -> Unit,
+    onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val accentColor = Color(0xFF10C97A)
@@ -542,6 +551,17 @@ private fun MiniPlayerBar(
                 imageVector = Icons.Filled.SkipNext,
                 contentDescription = "Skip next",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        IconButton(
+            onClick = onDismiss,
+            modifier = Modifier.size(32.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Close,
+                contentDescription = "Stop playback",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp),
             )
         }
     }
