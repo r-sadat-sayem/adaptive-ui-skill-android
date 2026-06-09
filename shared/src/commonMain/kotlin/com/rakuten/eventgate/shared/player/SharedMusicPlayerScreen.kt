@@ -393,7 +393,7 @@ private fun TabletPlayerLayout(
             ) {
                 Icon(
                     imageVector = Icons.Filled.MusicNote,
-                    contentDescription = null,
+                    contentDescription = "Album artwork placeholder",
                     modifier = Modifier.fillMaxSize(0.4f),
                     tint = Color.White.copy(alpha = 0.85f),
                 )
