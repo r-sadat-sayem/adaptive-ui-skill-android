@@ -82,6 +82,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rakuten.eventgate.shared.home.data.demoHomeScreenData
@@ -119,7 +120,7 @@ fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
     }
 
     NavigationSuiteScaffold(
-        modifier = modifier,
+        modifier = modifier.statusBarsPadding(),
         navigationSuiteItems = {
             HomeTab.entries.forEach { tab ->
                 item(
