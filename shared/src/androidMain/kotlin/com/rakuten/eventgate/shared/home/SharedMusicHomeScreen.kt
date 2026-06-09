@@ -95,7 +95,9 @@ import com.rakuten.eventgate.shared.home.model.HomeDetailContent
 import com.rakuten.eventgate.shared.home.model.HomeScreenData
 import com.rakuten.eventgate.shared.home.model.QuickAccessCategory
 import com.rakuten.eventgate.shared.home.model.QuickAccessItem
+import com.rakuten.eventgate.shared.player.PlayerState
 import com.rakuten.eventgate.shared.player.SharedMusicPlayerScreen
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private enum class HomeTab(val label: String, val icon: ImageVector) {
@@ -105,12 +107,61 @@ private enum class HomeTab(val label: String, val icon: ImageVector) {
     PROFILE("Profile", Icons.Filled.Person),
 }
 
+private data class MiniTrack(val title: String, val artist: String, val durationSec: Int)
+
+private val demoPlaylist = listOf(
+    MiniTrack("City Lights", "Eventgate Beats", 92),
+    MiniTrack("Midnight Drive", "Revamp Studio", 110),
+    MiniTrack("Neon Rain", "Adaptive Audio", 84),
+)
+
+private fun resolveTrackIndex(current: Int, direction: Int, size: Int) =
+    (current + direction + size) % size
+
 @Composable
 fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
     var selectedTab by remember { mutableStateOf(HomeTab.HOME) }
     val navigator = rememberListDetailPaneScaffoldNavigator<HomeDetailContent>()
     val scope = rememberCoroutineScope()
     var playerItem by remember { mutableStateOf<FeedItem?>(null) }
+    var playerState by remember { mutableStateOf(PlayerState()) }
+    var sheetVisible by remember { mutableStateOf(false) }
+    val activeTrack: MiniTrack? = demoPlaylist.getOrNull(playerState.currentIndex)
+    LaunchedEffect(playerState.isPlaying, playerState.currentIndex) {
+        if (!playerState.isPlaying || activeTrack == null) return@LaunchedEffect
+        while (playerState.isPlaying) {
+            delay(1000)
+            playerState = if (playerState.elapsedSec >= activeTrack.durationSec) {
+                playerState.copy(
+                    currentIndex = resolveTrackIndex(playerState.currentIndex, 1, demoPlaylist.size),
+                    elapsedSec = 0,
+                )
+            } else {
+                playerState.copy(elapsedSec = playerState.elapsedSec + 1)
+            }
+        }
+    }
+    val onPlayPause: () -> Unit = {
+        playerState = playerState.copy(isPlaying = !playerState.isPlaying)
+    }
+    val onSeek: (Float) -> Unit = { sec ->
+        playerState = playerState.copy(elapsedSec = sec.toInt())
+    }
+    val onVolume: (Float) -> Unit = { vol ->
+        playerState = playerState.copy(volume = vol)
+    }
+    val onPrev: () -> Unit = {
+        playerState = playerState.copy(
+            currentIndex = resolveTrackIndex(playerState.currentIndex, -1, demoPlaylist.size),
+            elapsedSec = 0,
+        )
+    }
+    val onNext: () -> Unit = {
+        playerState = playerState.copy(
+            currentIndex = resolveTrackIndex(playerState.currentIndex, 1, demoPlaylist.size),
+            elapsedSec = 0,
+        )
+    }
     LaunchedEffect(selectedTab) {
         playerItem = null
         while (navigator.canNavigateBack()) navigator.navigateBack()
