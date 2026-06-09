@@ -1,0 +1,527 @@
+@file:OptIn(ExperimentalMaterial3AdaptiveApi::class)
+
+package com.rakuten.eventgate.shared.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Podcasts
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SelfImprovement
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.layout.AnimatedPane
+import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
+import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
+import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.rakuten.eventgate.shared.home.data.demoHomeScreenData
+import com.rakuten.eventgate.shared.home.model.DiscoveryCard
+import com.rakuten.eventgate.shared.home.model.DiscoveryCardType
+import com.rakuten.eventgate.shared.home.model.FeaturedBanner
+import com.rakuten.eventgate.shared.home.model.FeedItem
+import com.rakuten.eventgate.shared.home.model.FeedItemType
+import com.rakuten.eventgate.shared.home.model.HomeDetailContent
+import com.rakuten.eventgate.shared.home.model.HomeScreenData
+import com.rakuten.eventgate.shared.home.model.QuickAccessCategory
+import com.rakuten.eventgate.shared.home.model.QuickAccessItem
+import kotlinx.coroutines.launch
+
+private enum class HomeTab(val label: String, val icon: ImageVector) {
+    HOME("Home", Icons.Filled.Home),
+    SEARCH("Search", Icons.Filled.Search),
+    LIBRARY("Library", Icons.Filled.LibraryMusic),
+    PROFILE("Profile", Icons.Filled.Person),
+}
+
+@Composable
+fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
+    var selectedTab by remember { mutableStateOf(HomeTab.HOME) }
+    val navigator = rememberListDetailPaneScaffoldNavigator<HomeDetailContent>()
+    val scope = rememberCoroutineScope()
+    var playerItem by remember { mutableStateOf<FeedItem?>(null) }
+
+    NavigationSuiteScaffold(
+        modifier = modifier,
+        navigationSuiteItems = {
+            HomeTab.entries.forEach { tab ->
+                item(
+                    selected = tab == selectedTab,
+                    onClick = { selectedTab = tab },
+                    icon = { Icon(tab.icon, contentDescription = tab.label) },
+                    label = { Text(tab.label) },
+                )
+            }
+        },
+    ) {
+        when (selectedTab) {
+            HomeTab.HOME -> NavigableListDetailPaneScaffold(
+                navigator = navigator,
+                listPane = {
+                    AnimatedPane {
+                        HomeContent(
+                            data = demoHomeScreenData,
+                            onFeedItemClick = { item ->
+                                scope.launch {
+                                    navigator.navigateTo(
+                                        ListDetailPaneScaffoldRole.Detail,
+                                        HomeDetailContent.ForYouDetail(item),
+                                    )
+                                }
+                            },
+                        )
+                    }
+                },
+                detailPane = {
+                    AnimatedPane {
+                        when (val key = navigator.currentDestination?.contentKey) {
+                            is HomeDetailContent.ForYouDetail -> FeedItemDetailPane(
+                                item = key.item,
+                                onPlayNow = { playerItem = key.item },
+                            )
+                            HomeDetailContent.DiscoverFull -> DiscoverFullPane(
+                                cards = demoHomeScreenData.discoveryCards,
+                                onCardClick = { playerItem = FeedItem("disc", it.title, it.subtitle, FeedItemType.TRENDING_SONG) },
+                            )
+                            null -> FeedItemDetailEmpty()
+                        }
+                    }
+                },
+            )
+            HomeTab.SEARCH -> TabPlaceholder("Search")
+            HomeTab.LIBRARY -> TabPlaceholder("Library")
+            HomeTab.PROFILE -> TabPlaceholder("Profile")
+        }
+    }
+}
+
+@Composable
+private fun HomeContent(
+    data: HomeScreenData,
+    onFeedItemClick: (FeedItem) -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        item { HomeHeader() }
+        item { Spacer(Modifier.height(8.dp)) }
+
+        item { SectionLabel("Quick Access") }
+        item { HomeQuickAccessRow(data.quickAccessItems) }
+        item { Spacer(Modifier.height(4.dp)) }
+
+        item { SectionLabel("Discover") }
+        item {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 150.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(340.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                userScrollEnabled = false,
+            ) {
+                items(data.discoveryCards, key = { it.id }) { card ->
+                    DiscoveryCardItem(card = card)
+                }
+            }
+        }
+        item { Spacer(Modifier.height(4.dp)) }
+
+        item { SectionLabel("Featured") }
+        item { HomeFeaturedBanner(data.featuredBanner) }
+        item { Spacer(Modifier.height(4.dp)) }
+
+        item { SectionLabel("For You") }
+        items(data.feedItems) { feedItem ->
+            FeedItemRow(
+                item = feedItem,
+                onClick = { onFeedItemClick(feedItem) },
+            )
+        }
+    }
+}
+
+// TODO: Implement the detail pane content for a selected FeedItem.
+// This panel shows on the right side on tablet, or as a pushed screen on phone.
+// Consider: large artwork area, title/artist, action buttons (play, save, share),
+// related items row. Keep it scannable — 5–10 lines of composable layout.
+@Composable
+fun FeedItemDetailPane(item: FeedItem, modifier: Modifier = Modifier) {
+    // Your implementation here
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.headlineMedium,
+        )
+    }
+}
+
+@Composable
+private fun FeedItemDetailEmpty() {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "Select an item to see details",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun HomeHeader() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "S",
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = "Good evening,",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = "Sadat",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+        IconButton(onClick = {}) {
+            Icon(
+                imageVector = Icons.Filled.Notifications,
+                contentDescription = "Notifications",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionLabel(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(vertical = 8.dp),
+    )
+}
+
+@Composable
+private fun HomeQuickAccessRow(items: List<QuickAccessItem>) {
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(horizontal = 0.dp),
+    ) {
+        items(items, key = { it.id }) { item ->
+            FilterChip(
+                selected = false,
+                onClick = {},
+                label = {
+                    Text(
+                        text = item.label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = quickAccessIcon(item.category),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                },
+            )
+        }
+    }
+}
+
+private val DISCOVERY_CARD_WIDTH = 160.dp
+
+@Composable
+private fun DiscoveryCardItem(card: DiscoveryCard, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier.aspectRatio(0.85f),
+        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(card.gradientStartHex),
+                                Color(card.gradientEndHex),
+                            )
+                        )
+                    )
+            )
+            Icon(
+                imageVector = Icons.Filled.MusicNote,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.3f),
+                modifier = Modifier
+                    .size(64.dp)
+                    .align(Alignment.Center),
+            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = card.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = card.subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.8f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                AssistChip(
+                    onClick = {},
+                    label = {
+                        Text(
+                            text = discoveryCardBadge(card.cardType),
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeFeaturedBanner(banner: FeaturedBanner) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(180.dp),
+        shape = RoundedCornerShape(20.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            val accentColor = Color(banner.accentHex)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                accentColor,
+                                accentColor.copy(alpha = 0.6f),
+                            )
+                        )
+                    )
+            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = banner.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = banner.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.85f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = {},
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.White,
+                        contentColor = accentColor,
+                    ),
+                ) {
+                    Text(
+                        text = banner.ctaLabel,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeedItemRow(item: FeedItem, onClick: () -> Unit) {
+    ListItem(
+        modifier = Modifier.clickable(onClick = onClick),
+        headlineContent = {
+            Text(
+                text = item.title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        supportingContent = {
+            Text(
+                text = item.subtitle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        leadingContent = {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = feedItemIcon(item.feedItemType),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        },
+        trailingContent = {
+            IconButton(onClick = {}) {
+                Icon(
+                    imageVector = Icons.Filled.Star,
+                    contentDescription = "More options",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+    )
+}
+
+@Composable
+private fun TabPlaceholder(label: String) {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "$label — coming soon",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+private fun quickAccessIcon(category: QuickAccessCategory): ImageVector = when (category) {
+    QuickAccessCategory.RECENTLY_PLAYED -> Icons.Filled.MusicNote
+    QuickAccessCategory.FAVORITE_ARTIST -> Icons.Filled.Favorite
+    QuickAccessCategory.GENRE -> Icons.Filled.GraphicEq
+    QuickAccessCategory.MOOD -> Icons.Filled.SelfImprovement
+}
+
+private fun feedItemIcon(type: FeedItemType): ImageVector = when (type) {
+    FeedItemType.TRENDING_SONG -> Icons.Filled.MusicNote
+    FeedItemType.ARTIST -> Icons.Filled.Album
+    FeedItemType.PODCAST -> Icons.Filled.Podcasts
+}
+
+private fun discoveryCardBadge(type: DiscoveryCardType): String = when (type) {
+    DiscoveryCardType.RECOMMENDED_ALBUM -> "Album"
+    DiscoveryCardType.NEW_RELEASE -> "New Release"
+}
