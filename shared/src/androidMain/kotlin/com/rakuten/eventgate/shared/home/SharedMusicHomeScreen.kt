@@ -114,6 +114,9 @@ fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
         playerItem = null
         while (navigator.canNavigateBack()) navigator.navigateBack()
     }
+    BackHandler(enabled = navigator.canNavigateBack() && playerItem == null) {
+        scope.launch { navigator.navigateBack() }
+    }
 
     NavigationSuiteScaffold(
         modifier = modifier,
@@ -240,30 +243,48 @@ private fun HomeContent(
         item { SectionLabel("Discover") }
         item {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val colWidth = (maxWidth - 12.dp) / 2   // 2-column worst case with 12dp spacing
-                val cardHeight = colWidth / 0.85f
-                val gridHeight = cardHeight * 2 + 12.dp  // 2 rows + 1 gap
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 150.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(gridHeight),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    userScrollEnabled = false,
-                ) {
-                    items(data.discoveryCards.take(3), key = { it.id }) { card ->
-                        DiscoveryCardItem(card = card, onClick = { onDiscoverCardClick(card) })
+                if (maxWidth < 600.dp) {
+                    // Phone (Compact): horizontal scroll row — all cards visible, no More button
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(horizontal = 0.dp),
+                    ) {
+                        items(data.discoveryCards, key = { it.id }) { card ->
+                            DiscoveryCardItem(
+                                card = card,
+                                onClick = { onDiscoverCardClick(card) },
+                                modifier = Modifier.width(160.dp),
+                            )
+                        }
+                    }
+                } else {
+                    // Tablet / Medium+ (Expanded): 3-card grid + More button → detail pane
+                    val colWidth = (maxWidth - 12.dp) / 2
+                    val cardHeight = colWidth / 0.85f
+                    val gridHeight = cardHeight * 2 + 12.dp
+                    Column {
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(minSize = 150.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(gridHeight),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            userScrollEnabled = false,
+                        ) {
+                            items(data.discoveryCards.take(3), key = { it.id }) { card ->
+                                DiscoveryCardItem(card = card, onClick = { onDiscoverCardClick(card) })
+                            }
+                        }
+                        TextButton(
+                            onClick = onDiscoverMore,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("More")
+                        }
                     }
                 }
-            }
-        }
-        item {
-            TextButton(
-                onClick = onDiscoverMore,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("More")
             }
         }
         item { Spacer(Modifier.height(4.dp)) }
