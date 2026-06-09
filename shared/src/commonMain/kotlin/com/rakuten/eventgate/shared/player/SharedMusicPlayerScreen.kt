@@ -370,40 +370,38 @@ private fun TabletPlayerLayout(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(0.2f),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
-            MobileAlbumArt(palette = palette)
-            Spacer(modifier = Modifier.height(24.dp))
-            Text(
-                text = track?.title ?: "No Track Loaded",
-                style = TextStyle(
-                    fontFamily = FontFamily.SansSerif,
-                    fontSize = 34.sp,
-                    lineHeight = 40.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.textPrimary,
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                text = track?.artist ?: "Add music to start playback.",
-                style = bodyStyle,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = "Playback ${formatDuration(elapsedSec)} / ${formatDuration(track?.durationSec ?: 0)}",
-                style = bodyStyle.copy(fontSize = 13.sp),
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .shadow(12.dp, RoundedCornerShape(24.dp))
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(
+                                palette.accent.copy(alpha = 0.95f),
+                                palette.panel,
+                                palette.mutedControl,
+                            )
+                        )
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.MusicNote,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(0.4f),
+                    tint = Color.White.copy(alpha = 0.85f),
+                )
+            }
         }
 
         Column(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(0.8f),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
