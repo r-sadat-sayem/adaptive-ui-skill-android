@@ -1,10 +1,10 @@
-@file:OptIn(ExperimentalMaterial3AdaptiveApi::class)
+@file:OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalMaterial3Api::class)
 
 package com.rakuten.eventgate.shared.home
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,7 +34,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
@@ -44,8 +46,13 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Podcasts
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelfImprovement
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -82,6 +89,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -162,6 +170,7 @@ fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
     }
     LaunchedEffect(selectedTab) {
         playerItem = null
+        sheetVisible = false
         while (navigator.canNavigateBack()) navigator.navigateBack()
     }
     BackHandler(enabled = navigator.canNavigateBack() && playerItem == null) {
@@ -181,6 +190,8 @@ fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
             }
         },
     ) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
         Box(modifier = Modifier.fillMaxSize()) {
             when (selectedTab) {
                 HomeTab.HOME -> NavigableListDetailPaneScaffold(
@@ -201,6 +212,7 @@ fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
                                     playerItem = demoHomeScreenData.featuredBanner.let {
                                         FeedItem("featured", it.title, it.description, FeedItemType.TRENDING_SONG)
                                     }
+                                    playerState = playerState.copy(isPlaying = true)
                                 },
                                 onDiscoverMore = {
                                     scope.launch {
@@ -212,6 +224,7 @@ fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
                                 },
                                 onDiscoverCardClick = { card ->
                                     playerItem = FeedItem("disc-${card.id}", card.title, card.subtitle, FeedItemType.TRENDING_SONG)
+                                    playerState = playerState.copy(isPlaying = true)
                                 },
                             )
                         }
@@ -221,12 +234,16 @@ fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
                             when (val key = navigator.currentDestination?.contentKey) {
                                 is HomeDetailContent.ForYouDetail -> FeedItemDetailPane(
                                     item = key.item,
-                                    onPlayNow = { playerItem = key.item },
+                                    onPlayNow = {
+                                        playerItem = key.item
+                                        playerState = playerState.copy(isPlaying = true)
+                                    },
                                 )
                                 HomeDetailContent.DiscoverFull -> DiscoverFullPane(
                                     cards = demoHomeScreenData.discoveryCards,
                                     onCardClick = { card ->
                                         playerItem = FeedItem("disc-${card.id}", card.title, card.subtitle, FeedItemType.TRENDING_SONG)
+                                        playerState = playerState.copy(isPlaying = true)
                                     },
                                 )
                                 null -> FeedItemDetailEmpty()
@@ -239,32 +256,42 @@ fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
                 HomeTab.PROFILE -> TabPlaceholder("Profile")
             }
 
+            // Mini-player pill — slides up above nav bar when a track is active
             AnimatedVisibility(
                 visible = playerItem != null,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier.fillMaxSize(),
+                enter = slideInVertically { it },
+                exit = slideOutVertically { it },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding(),
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background),
-                ) {
-                    BackHandler { playerItem = null }
-                    SharedMusicPlayerScreen(isWear = false)
-                    IconButton(
-                        onClick = { playerItem = null },
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(8.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Close player",
-                            tint = MaterialTheme.colorScheme.onBackground,
-                        )
-                    }
-                }
+                MiniPlayerBar(
+                    track = demoPlaylist.getOrNull(playerState.currentIndex),
+                    state = playerState,
+                    onPlayPause = onPlayPause,
+                    onNext = onNext,
+                    onTap = { sheetVisible = true },
+                )
+            }
+        }
+
+        // Full player bottom sheet
+        if (sheetVisible) {
+            ModalBottomSheet(
+                onDismissRequest = { sheetVisible = false },
+                sheetState = sheetState,
+                dragHandle = { BottomSheetDefaults.DragHandle() },
+            ) {
+                BackHandler { sheetVisible = false }
+                SharedMusicPlayerScreen(
+                    isWear = false,
+                    state = playerState,
+                    onPlayPause = onPlayPause,
+                    onSeek = onSeek,
+                    onVolume = onVolume,
+                    onPrev = onPrev,
+                    onNext = onNext,
+                )
             }
         }
     }
@@ -433,6 +460,90 @@ private fun FeedItemDetailEmpty() {
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+@Composable
+private fun MiniPlayerBar(
+    track: MiniTrack?,
+    state: PlayerState,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onTap: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val accentColor = Color(0xFF10C97A)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .shadow(8.dp, RoundedCornerShape(50.dp))
+            .clip(RoundedCornerShape(50.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable(onClick = onTap)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            accentColor.copy(alpha = 0.9f),
+                            MaterialTheme.colorScheme.surfaceVariant,
+                        )
+                    )
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.MusicNote,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = Color.White,
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = track?.title ?: "Not playing",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = track?.artist ?: "",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        FilledIconButton(
+            onClick = onPlayPause,
+            modifier = Modifier.size(36.dp),
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = accentColor),
+        ) {
+            Icon(
+                imageVector = if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                contentDescription = if (state.isPlaying) "Pause" else "Play",
+                modifier = Modifier.size(18.dp),
+                tint = Color.White,
+            )
+        }
+        IconButton(
+            onClick = onNext,
+            modifier = Modifier.size(36.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.SkipNext,
+                contentDescription = "Skip next",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
