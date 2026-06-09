@@ -134,6 +134,7 @@ fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
     var playerItem by remember { mutableStateOf<FeedItem?>(null) }
     var playerState by remember { mutableStateOf(PlayerState()) }
     var sheetVisible by remember { mutableStateOf(false) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     LaunchedEffect(playerState.isPlaying, playerState.currentIndex) {
         val track = demoPlaylist.getOrNull(playerState.currentIndex) ?: return@LaunchedEffect
         if (!playerState.isPlaying) return@LaunchedEffect
@@ -173,7 +174,7 @@ fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
         sheetVisible = false
         while (navigator.canNavigateBack()) navigator.navigateBack()
     }
-    BackHandler(enabled = navigator.canNavigateBack() && playerItem == null) {
+    BackHandler(enabled = navigator.canNavigateBack()) {
         scope.launch { navigator.navigateBack() }
     }
 
@@ -190,8 +191,6 @@ fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
             }
         },
     ) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
         Box(modifier = Modifier.fillMaxSize()) {
             when (selectedTab) {
                 HomeTab.HOME -> NavigableListDetailPaneScaffold(
@@ -261,9 +260,7 @@ fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
                 visible = playerItem != null,
                 enter = slideInVertically { it },
                 exit = slideOutVertically { it },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding(),
+                modifier = Modifier.align(Alignment.BottomCenter),
             ) {
                 MiniPlayerBar(
                     track = demoPlaylist.getOrNull(playerState.currentIndex),
@@ -278,11 +275,15 @@ fun SharedMusicHomeScreen(modifier: Modifier = Modifier) {
         // Full player bottom sheet
         if (sheetVisible) {
             ModalBottomSheet(
-                onDismissRequest = { sheetVisible = false },
+                onDismissRequest = {
+                    scope.launch { sheetState.hide() }.invokeOnCompletion { sheetVisible = false }
+                },
                 sheetState = sheetState,
                 dragHandle = { BottomSheetDefaults.DragHandle() },
             ) {
-                BackHandler { sheetVisible = false }
+                BackHandler {
+                    scope.launch { sheetState.hide() }.invokeOnCompletion { sheetVisible = false }
+                }
                 SharedMusicPlayerScreen(
                     isWear = false,
                     state = playerState,
